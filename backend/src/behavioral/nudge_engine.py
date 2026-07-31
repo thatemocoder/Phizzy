@@ -4,7 +4,7 @@ Generates personalized motivational messages and interventions
 """
 
 import random
-from typing import List, Dict
+from typing import List, Dict, Optional
 from datetime import datetime
 
 from phizzy_backend.behavioral.pattern_detector import PatternDetector, DisengagementRisk
@@ -13,11 +13,11 @@ from phizzy_backend.behavioral.session_tracker import SessionTracker
 
 class NudgeEngine:
     """Generates personalized behavioral nudges"""
-    
-    def __init__(self):
-        self.detector = PatternDetector()
-        self.tracker = SessionTracker()
-        
+
+    def __init__(self, tracker: Optional[SessionTracker] = None):
+        self.tracker = tracker or SessionTracker()
+        self.detector = PatternDetector(tracker=self.tracker)
+
         # Nudge templates by type
         self.templates = {
             'celebratory': [

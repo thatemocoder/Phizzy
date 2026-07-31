@@ -32,6 +32,9 @@ dependencies = [
     "pillow",
     "av",
     "requests",
+    "fastapi",
+    "uvicorn[standard]",
+    "python-multipart",  # required by FastAPI for multipart/form-data (file upload) parsing
 ]
 
 [project.optional-dependencies]

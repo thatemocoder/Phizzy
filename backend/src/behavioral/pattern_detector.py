@@ -4,7 +4,7 @@ Detects behavioral patterns and predicts disengagement risk
 """
 
 import numpy as np
-from typing import List, Dict, Tuple
+from typing import List, Dict, Optional, Tuple
 from datetime import datetime, timedelta
 from dataclasses import dataclass
 
@@ -24,9 +24,9 @@ class DisengagementRisk:
 class PatternDetector:
     """Detects behavioral patterns and predicts disengagement"""
     
-    def __init__(self):
-        self.tracker = SessionTracker()
-        
+    def __init__(self, tracker: Optional[SessionTracker] = None):
+        self.tracker = tracker or SessionTracker()
+
         # Thresholds
         self.HIGH_RISK_DAYS = 7
         self.MEDIUM_RISK_DAYS = 4
