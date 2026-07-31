@@ -6,14 +6,11 @@ Accurate rep counting ONLY for squats using calibrated thresholds
 import cv2
 import numpy as np
 import json
-import sys
-import os
 from pathlib import Path
 from collections import deque
 
-sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
-from pose_detector import PoseDetector
-from biomechanics import BiomechanicsAnalyzer, ExerciseType
+from phizzy_backend.vision.pose_detector import PoseDetector
+from phizzy_backend.vision.biomechanics import BiomechanicsAnalyzer, ExerciseType
 
 class SquatCounter:
     """Accurate squat counter with state machine"""

@@ -4,16 +4,13 @@ Import multiple videos from nested folders into Phizzy database
 """
 
 import sys
-import os
 from pathlib import Path
 import argparse
 
-sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
-
-from utils.video_processor import VideoProcessor
-from vision.biomechanics import ExerciseType
-from behavioral.session_tracker import SessionTracker
-from behavioral.pattern_detector import PatternDetector
+from phizzy_backend.utils.video_processor import VideoProcessor
+from phizzy_backend.vision.biomechanics import ExerciseType
+from phizzy_backend.behavioral.session_tracker import SessionTracker
+from phizzy_backend.behavioral.pattern_detector import PatternDetector
 
 
 def import_videos_recursive(video_dir: str, user_id: str = "default_user"):

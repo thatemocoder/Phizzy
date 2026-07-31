@@ -2,12 +2,7 @@
 Test Conversational AI
 """
 
-import sys
-import os
-
-sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
-
-from conversation.chat_interface import PhizzyConversationEngine, SessionSummary
+from phizzy_backend.conversation.chat_interface import PhizzyConversationEngine, SessionSummary
 
 def test_conversation():
     print("\n" + "="*60)

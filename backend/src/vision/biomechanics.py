@@ -7,11 +7,8 @@ import numpy as np
 from typing import Dict, List, Tuple, Optional
 from dataclasses import dataclass
 from enum import Enum
-import sys
-import os
 
-sys.path.append(os.path.dirname(os.path.abspath(__file__)))
-from pose_detector import PoseLandmarks, PoseDetector
+from phizzy_backend.vision.pose_detector import PoseLandmarks, PoseDetector
 
 
 class ExerciseType(Enum):

@@ -1,0 +1,17 @@
+# Byte-compiled files
+__pycache__/
+*.pyc
+
+# Local data / databases
+*.db
+
+# Environment / secrets
+.env
+
+# Virtual environments
+venv/
+
+# Packaging artifacts (pip install -e .)
+*.egg-info/
+build/
+dist/

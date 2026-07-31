@@ -5,13 +5,10 @@ Calibrates thresholds specifically for YOUR squats
 
 import cv2
 import numpy as np
-import sys
-import os
 from collections import deque
 
-sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
-from pose_detector import PoseDetector
-from biomechanics import BiomechanicsAnalyzer, ExerciseType
+from phizzy_backend.vision.pose_detector import PoseDetector
+from phizzy_backend.vision.biomechanics import BiomechanicsAnalyzer, ExerciseType
 
 class SquatCalibrator:
     """Calibrate squat detection for specific user"""

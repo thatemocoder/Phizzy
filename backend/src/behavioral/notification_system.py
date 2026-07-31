@@ -7,14 +7,10 @@ import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from datetime import datetime
-import sys
-import os
 
-sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
-
-from behavioral.pattern_detector import PatternDetector
-from behavioral.session_tracker import SessionTracker
-from behavioral.nudge_engine import NudgeEngine
+from phizzy_backend.behavioral.pattern_detector import PatternDetector
+from phizzy_backend.behavioral.session_tracker import SessionTracker
+from phizzy_backend.behavioral.nudge_engine import NudgeEngine
 
 
 class NotificationSystem:

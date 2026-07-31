@@ -8,9 +8,23 @@ import numpy as np
 from typing import Optional, Dict, List, Tuple
 from dataclasses import dataclass
 import os
+import shutil
 
-# Force GPU usage
-os.environ['CUDA_VISIBLE_DEVICES'] = '0'
+
+def _configure_gpu() -> None:
+    """Restrict to GPU 0 only if a CUDA-capable GPU is actually present;
+    otherwise leave CUDA_VISIBLE_DEVICES unset so libraries fall back to CPU."""
+    try:
+        import torch
+        gpu_available = torch.cuda.is_available()
+    except ImportError:
+        gpu_available = shutil.which('nvidia-smi') is not None
+
+    if gpu_available:
+        os.environ.setdefault('CUDA_VISIBLE_DEVICES', '0')
+
+
+_configure_gpu()
 
 
 @dataclass

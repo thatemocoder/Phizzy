@@ -5,10 +5,6 @@ Test GPU Acceleration
 import cv2
 import mediapipe as mp
 import time
-import sys
-import os
-
-sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 
 def test_gpu():
     print("\n" + "="*60)

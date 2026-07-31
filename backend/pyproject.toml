@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "phizzy-backend"
+version = "0.1.0"
+description = "Phizzy backend: MediaPipe pose detection, biomechanics scoring, session tracking, and behavioral nudge engine"
+requires-python = ">=3.10"
+dependencies = [
+    "streamlit",
+    "streamlit-webrtc",
+    "mediapipe>=0.10.9,<0.10.30",  # 0.10.30+ (and 1.0.0) dropped the legacy `mp.solutions` API this codebase uses
+    # opencv-python intentionally omitted: mediapipe pulls in opencv-contrib-python,
+    # which also provides `cv2` and would conflict with it over numpy<2 vs numpy>=2.
+    "numpy<2",  # required by mediapipe<0.10.30
+    "scipy",
+    "scikit-learn",
+    "pandas",
+    "matplotlib",
+    "plotly",
+    "langchain",
+    "langchain-community",
+    "ollama",
+    "sqlalchemy",
+    "cryptography",
+    "sounddevice",
+    "soundfile",
+    "openai-whisper",
+    "python-dotenv",
+    "pydantic",
+    "pillow",
+    "av",
+    "requests",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "black", "flake8"]
+
+[tool.setuptools]
+package-dir = { "phizzy_backend" = "src" }
+packages = [
+    "phizzy_backend",
+    "phizzy_backend.vision",
+    "phizzy_backend.behavioral",
+    "phizzy_backend.conversation",
+    "phizzy_backend.ui",
+    "phizzy_backend.utils",
+]

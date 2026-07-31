@@ -6,12 +6,9 @@ Generates personalized motivational messages and interventions
 import random
 from typing import List, Dict
 from datetime import datetime
-import sys
-import os
 
-sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
-from behavioral.pattern_detector import PatternDetector, DisengagementRisk
-from behavioral.session_tracker import SessionTracker
+from phizzy_backend.behavioral.pattern_detector import PatternDetector, DisengagementRisk
+from phizzy_backend.behavioral.session_tracker import SessionTracker
 
 
 class NudgeEngine:

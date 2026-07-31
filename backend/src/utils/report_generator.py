@@ -3,8 +3,6 @@ Report Generator
 Generate PDF reports for clinicians and patients
 """
 
-import sys
-import os
 from pathlib import Path
 from datetime import datetime, timedelta
 import json
@@ -13,10 +11,8 @@ import matplotlib.patches as mpatches
 from matplotlib.backends.backend_pdf import PdfPages
 import numpy as np
 
-sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
-
-from behavioral.session_tracker import SessionTracker
-from behavioral.pattern_detector import PatternDetector
+from phizzy_backend.behavioral.session_tracker import SessionTracker
+from phizzy_backend.behavioral.pattern_detector import PatternDetector
 
 
 class ReportGenerator:

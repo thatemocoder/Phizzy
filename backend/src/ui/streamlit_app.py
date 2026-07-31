@@ -10,20 +10,15 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 from datetime import datetime
-import sys
-import os
 from pathlib import Path
 import time
 from PIL import Image
 
-# Add parent directory to path
-sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
-
-from vision.pose_detector import PoseDetector
-from vision.biomechanics import BiomechanicsAnalyzer, ExerciseType
-from behavioral.session_tracker import SessionTracker
-from behavioral.pattern_detector import PatternDetector
-from behavioral.nudge_engine import NudgeEngine
+from phizzy_backend.vision.pose_detector import PoseDetector
+from phizzy_backend.vision.biomechanics import BiomechanicsAnalyzer, ExerciseType
+from phizzy_backend.behavioral.session_tracker import SessionTracker
+from phizzy_backend.behavioral.pattern_detector import PatternDetector
+from phizzy_backend.behavioral.nudge_engine import NudgeEngine
 
 # Page config
 st.set_page_config(

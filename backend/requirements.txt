@@ -3,9 +3,10 @@ streamlit
 streamlit-webrtc
 
 # Computer Vision
-mediapipe
-opencv-python
-numpy
+mediapipe>=0.10.9,<0.10.30  # 0.10.30+ (and 1.0.0) dropped the legacy `mp.solutions` API this codebase uses
+# opencv-python intentionally omitted: mediapipe pulls in opencv-contrib-python,
+# which also provides `cv2` and would conflict with it over numpy<2 vs numpy>=2.
+numpy<2  # required by mediapipe<0.10.30
 scipy
 
 # Machine Learning & Data

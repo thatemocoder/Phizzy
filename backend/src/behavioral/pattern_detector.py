@@ -7,11 +7,8 @@ import numpy as np
 from typing import List, Dict, Tuple
 from datetime import datetime, timedelta
 from dataclasses import dataclass
-import sys
-import os
 
-sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
-from behavioral.session_tracker import SessionTracker, ExerciseSession
+from phizzy_backend.behavioral.session_tracker import SessionTracker, ExerciseSession
 
 
 @dataclass

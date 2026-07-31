@@ -5,15 +5,12 @@ Process downloaded rehabilitation videos for testing and validation
 
 import cv2
 import numpy as np
-import sys
-import os
 from pathlib import Path
 import json
 from datetime import datetime
 
-sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
-from vision.pose_detector import PoseDetector
-from vision.biomechanics import BiomechanicsAnalyzer, ExerciseType
+from phizzy_backend.vision.pose_detector import PoseDetector
+from phizzy_backend.vision.biomechanics import BiomechanicsAnalyzer, ExerciseType
 
 
 class VideoProcessor:
