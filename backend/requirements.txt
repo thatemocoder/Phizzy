@@ -36,6 +36,11 @@ pydantic
 pillow
 av
 
+# API (backend/api - run with: uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload)
+fastapi
+uvicorn[standard]
+python-multipart  # required by FastAPI for multipart/form-data (file upload) parsing
+
 # Development
 pytest
 black
