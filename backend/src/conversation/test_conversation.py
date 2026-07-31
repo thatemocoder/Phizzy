@@ -1,0 +1,81 @@
+"""
+Test Conversational AI
+"""
+
+import sys
+import os
+
+sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
+
+from conversation.chat_interface import PhizzyConversationEngine, SessionSummary
+
+def test_conversation():
+    print("\n" + "="*60)
+    print(" CONVERSATIONAL AI TEST")
+    print("="*60)
+    
+    # Check Ollama
+    print("\nChecking Ollama connection...")
+    
+    try:
+        import requests
+        response = requests.get("http://localhost:11434/api/tags", timeout=2)
+        if response.status_code == 200:
+            print("✅ Ollama is running")
+        else:
+            print("❌ Ollama not responding")
+            return
+    except:
+        print("❌ Ollama not running!")
+        print("\nStart Ollama:")
+        print("  1. Open new terminal")
+        print("  2. Run: ollama serve")
+        print("  3. Run this test again")
+        return
+    
+    # Initialize
+    phizzy = PhizzyConversationEngine()
+    
+    # Test 1: Post-session check-in
+    print("\n" + "-"*60)
+    print("TEST 1: Post-Session Check-in")
+    print("-"*60)
+    
+    session = SessionSummary(
+        reps_completed=8,
+        target_reps=10,
+        form_score=85.0,
+        exercises=["Squat"],
+        duration_minutes=5.2,
+        pain_reported=False,
+        compensation_detected=False
+    )
+    
+    print("\nPhizzy's response:")
+    response = phizzy.post_session_checkin(session)
+    print(f"💬 {response}")
+    
+    # Test 2: User conversation
+    print("\n" + "-"*60)
+    print("TEST 2: Conversational Response")
+    print("-"*60)
+    
+    user_msg = "My knee felt a bit stiff today"
+    print(f"\nUser: {user_msg}")
+    
+    response = phizzy.respond_to_user(user_msg)
+    print(f"💬 Phizzy: {response}")
+    
+    # Test 3: Educational nudge
+    print("\n" + "-"*60)
+    print("TEST 3: Educational Nudge")
+    print("-"*60)
+    
+    edu = phizzy.educational_nudge("pain_vs_discomfort")
+    print(f"💡 {edu}")
+    
+    print("\n✅ All conversation tests complete!")
+
+
+if __name__ == "__main__":
+    test_conversation()

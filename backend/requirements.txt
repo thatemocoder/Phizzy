@@ -1,0 +1,40 @@
+# Core Dependencies
+streamlit
+streamlit-webrtc
+
+# Computer Vision
+mediapipe
+opencv-python
+numpy
+scipy
+
+# Machine Learning & Data
+scikit-learn
+pandas
+matplotlib
+plotly
+
+# LLM Integration (Open Source)
+langchain
+langchain-community
+ollama
+
+# Database & Storage
+sqlalchemy
+cryptography
+
+# Audio Processing (for voice features)
+sounddevice
+soundfile
+openai-whisper
+
+# Utilities
+python-dotenv
+pydantic
+pillow
+av
+
+# Development
+pytest
+black
+flake8
