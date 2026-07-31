@@ -19,6 +19,7 @@ plotly
 langchain
 langchain-community
 ollama
+# anthropic  # optional - only needed if PHIZZY_LLM_BACKEND=anthropic (see src/conversation/llm_backends.py)
 
 # Database & Storage
 sqlalchemy
