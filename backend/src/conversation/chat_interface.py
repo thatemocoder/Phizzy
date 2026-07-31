@@ -1,15 +1,17 @@
 """
 Conversational AI Module for Phizzy
 Handles empathetic check-ins, educational nudges, and motivational conversations
-Uses Ollama for local LLM inference
+Uses a pluggable LLM backend - Ollama (local) by default, Anthropic's API as
+an alternative for anyone without Ollama. See llm_backends.py.
 """
 
 import json
 from typing import List, Dict, Optional
 from dataclasses import dataclass
 from enum import Enum
-import requests
 from datetime import datetime
+
+from phizzy_backend.conversation.llm_backends import LLMBackend, create_backend
 
 
 class ConversationContext(Enum):
@@ -46,27 +48,38 @@ class SessionSummary:
 class PhizzyConversationEngine:
     """
     Empathetic conversation engine for rehabilitation support
-    
-    Uses Ollama (local LLM) for privacy-preserving conversations
+
+    Uses a pluggable LLM backend - Ollama (local LLM) by default for
+    privacy-preserving conversations, with the Anthropic API available as
+    an alternative for anyone without Ollama (see llm_backends.py).
     """
-    
+
     def __init__(
         self,
         base_url: str = "http://localhost:11434",
         model: str = "llama3.2",
-        temperature: float = 0.7
+        temperature: float = 0.7,
+        backend: Optional[LLMBackend] = None
     ):
         """
         Initialize conversation engine
-        
+
         Args:
-            base_url: Ollama API endpoint
-            model: Model name (llama3.2, llama3.1:8b, etc.)
+            base_url: Ollama API endpoint (used only when `backend` is not
+                supplied and the configured backend is Ollama)
+            model: Ollama model name (llama3.2, llama3.1:8b, etc.) - used
+                only when `backend` is not supplied and the configured
+                backend is Ollama
             temperature: Response creativity (0.0-1.0)
+            backend: Explicit LLM backend to use. Defaults to the backend
+                selected via the PHIZZY_LLM_BACKEND environment variable
+                (Ollama unless set to "anthropic") - see
+                llm_backends.create_backend().
         """
         self.base_url = base_url
         self.model = model
         self.temperature = temperature
+        self.backend = backend or create_backend(base_url=base_url, model=model)
         self.conversation_history: List[ConversationMessage] = []
         
         # System prompt for empathetic rehabilitation support
@@ -91,33 +104,17 @@ Communication style:
 
 CRITICAL: You are NOT a medical professional. For medical concerns, always recommend consulting their physiotherapist or doctor."""
     
-    def _call_ollama(self, messages: List[Dict[str, str]]) -> str:
+    def _call_llm(self, messages: List[Dict[str, str]]) -> str:
         """
-        Call Ollama API for chat completion
-        
+        Call the configured LLM backend for chat completion
+
         Args:
             messages: List of message dicts with 'role' and 'content'
-            
+
         Returns:
             Assistant's response text
         """
-        try:
-            response = requests.post(
-                f"{self.base_url}/api/chat",
-                json={
-                    "model": self.model,
-                    "messages": messages,
-                    "stream": False,
-                    "options": {
-                        "temperature": self.temperature
-                    }
-                },
-                timeout=30
-            )
-            response.raise_for_status()
-            return response.json()["message"]["content"]
-        except requests.exceptions.RequestException as e:
-            return f"I'm having trouble connecting right now. Please try again in a moment. ({str(e)})"
+        return self.backend.chat(messages, self.temperature)
     
     def post_session_checkin(
         self,
@@ -150,7 +147,7 @@ Provide a brief, empathetic check-in. Ask ONE question about how they're feeling
             {"role": "user", "content": context_prompt}
         ]
         
-        response = self._call_ollama(messages)
+        response = self._call_llm(messages)
         
         # Store in history
         self.conversation_history.append(
@@ -200,7 +197,7 @@ Provide a brief, empathetic check-in. Ask ONE question about how they're feeling
                 "content": msg.content
             })
         
-        response = self._call_ollama(messages)
+        response = self._call_llm(messages)
         
         # Store assistant response
         self.conversation_history.append(
@@ -246,7 +243,7 @@ Provide a brief, empathetic check-in. Ask ONE question about how they're feeling
             {"role": "user", "content": prompt}
         ]
         
-        response = self._call_ollama(messages)
+        response = self._call_llm(messages)
         
         self.conversation_history.append(
             ConversationMessage(
@@ -286,7 +283,7 @@ Provide a brief, empathetic check-in. Ask ONE question about how they're feeling
             {"role": "user", "content": context}
         ]
         
-        response = self._call_ollama(messages)
+        response = self._call_llm(messages)
         
         self.conversation_history.append(
             ConversationMessage(
@@ -318,7 +315,7 @@ Respond with empathy. If pain sounds concerning (sharp, sudden, severe), recomme
             {"role": "user", "content": prompt}
         ]
         
-        response = self._call_ollama(messages)
+        response = self._call_llm(messages)
         
         self.conversation_history.append(
             ConversationMessage(
@@ -355,7 +352,7 @@ Generate a warm, non-judgmental message to re-engage them. Acknowledge that life
             {"role": "user", "content": prompt}
         ]
         
-        response = self._call_ollama(messages)
+        response = self._call_llm(messages)
         
         self.conversation_history.append(
             ConversationMessage(
@@ -392,8 +389,9 @@ Generate a warm, non-judgmental message to re-engage them. Acknowledge that life
 # Example usage and testing
 if __name__ == "__main__":
     print("Testing Phizzy Conversation Engine...")
-    print("Make sure Ollama is running: ollama serve\n")
-    
+    print("Uses Ollama by default (make sure it's running: ollama serve).")
+    print("Set PHIZZY_LLM_BACKEND=anthropic (+ ANTHROPIC_API_KEY) to use the Anthropic API instead.\n")
+
     # Initialize engine
     phizzy = PhizzyConversationEngine(model="llama3.2")
     

@@ -36,6 +36,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest", "black", "flake8"]
+# Only needed if PHIZZY_LLM_BACKEND=anthropic is used instead of the default Ollama backend.
+anthropic = ["anthropic"]
 
 [tool.setuptools]
 package-dir = { "phizzy_backend" = "src" }
