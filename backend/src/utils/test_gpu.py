@@ -92,4 +92,8 @@ def test_gpu():
     print("  ✅ Use model complexity 0 for live tracking")
 
 if __name__ == "__main__":
+    import sys
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
     test_gpu()

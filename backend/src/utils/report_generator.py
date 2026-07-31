@@ -372,6 +372,10 @@ For questions or concerns, please contact the care team.
 
 # CLI
 if __name__ == "__main__":
+    import sys
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
     print("\n" + "="*70)
     print(" PHIZZY REPORT GENERATOR")
     print("="*70 + "\n")
