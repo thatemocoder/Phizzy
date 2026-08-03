@@ -29,8 +29,9 @@ if hasattr(sys.stdout, "reconfigure"):
 import tempfile
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, Iterator, List, Optional, Tuple
 
+import av
 import cv2
 import numpy as np
 from fastapi import FastAPI, File, HTTPException, UploadFile
@@ -113,6 +114,52 @@ class AnalyzeResponse(BaseModel):
     reps: List[RepSummary]
     frames_analyzed: int
     frames_total: int
+    decoder: str  # "cv2" (default) or "av" (fallback - see _open_av_source)
+
+
+def _iter_cv2_frames(cap: cv2.VideoCapture) -> Iterator[np.ndarray]:
+    """Yield BGR frames from an already-opened cv2.VideoCapture."""
+    while True:
+        ret, frame = cap.read()
+        if not ret:
+            break
+        yield frame
+
+
+def _open_av_source(path: Path) -> Tuple[float, Iterator[np.ndarray]]:
+    """
+    Open a video with PyAV (the `av` package) and return (fps, frame_iterator).
+
+    Fallback decoder for /session/analyze: cv2.VideoCapture's bundled FFmpeg
+    build is normally fine, but some uploads (an older/minimal OpenCV build
+    without HEVC decode compiled in, an unusual container/profile
+    combination cv2's wrapper mishandles) fail to open or report zero
+    frames even though the video is perfectly valid. PyAV binds directly to
+    a separately-bundled libav* and reads at the packet/frame level rather
+    than through OpenCV's higher-level VideoCapture abstraction, so it can
+    succeed where cv2 doesn't.
+
+    Frames are converted to BGR24 ndarrays - the same dtype/channel-order
+    cv2.VideoCapture.read() returns - so the rest of the pipeline
+    (PoseDetector.detect, BiomechanicsAnalyzer.analyze_frame, etc.) doesn't
+    need to know or care which decoder produced a given frame.
+
+    Raises whatever PyAV raises (e.g. av.error.InvalidDataError) if the
+    file is unusable by this decoder too - the caller turns that into a
+    clean 400 rather than a 500.
+    """
+    container = av.open(str(path))
+    stream = container.streams.video[0]
+    fps = float(stream.average_rate) if stream.average_rate else 30.0
+
+    def _frames() -> Iterator[np.ndarray]:
+        try:
+            for av_frame in container.decode(stream):
+                yield av_frame.to_ndarray(format="bgr24")
+        finally:
+            container.close()
+
+    return fps, _frames()
 
 
 @app.post("/session/analyze", response_model=AnalyzeResponse)
@@ -123,6 +170,10 @@ async def analyze_session(file: UploadFile = File(...)) -> AnalyzeResponse:
     wraps a PoseDetector + BiomechanicsAnalyzer internally) and return
     rep count, form score, and per-rep joint angle summaries. Does not
     write anything to the database - see /session/complete for that.
+
+    Tries cv2.VideoCapture first. If it can't open the file, or opens it
+    but reports zero frames, falls back to decoding with `av` instead (see
+    _open_av_source) - same downstream pipeline either way.
     """
     suffix = Path(file.filename or "").suffix or ".mp4"
     tmp_path: Optional[Path] = None
@@ -134,14 +185,31 @@ async def analyze_session(file: UploadFile = File(...)) -> AnalyzeResponse:
 
         counter = SquatCounter()
         cap = cv2.VideoCapture(str(tmp_path))
+        cv2_frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) if cap.isOpened() else 0
+        cv2_usable = cap.isOpened() and cv2_frame_count > 0
 
-        if not cap.isOpened():
-            raise HTTPException(status_code=400, detail="Could not open uploaded video file")
+        decoder = "cv2"
+        frames_total_hint = cv2_frame_count
+
+        if cv2_usable:
+            fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+            frame_source = _iter_cv2_frames(cap)
+        else:
+            cap.release()
+            print(
+                f"cv2.VideoCapture could not read {file.filename!r} "
+                f"(isOpened={cap.isOpened()}, frame count={cv2_frame_count}) - falling back to av"
+            )
+            decoder = "av"
+            try:
+                fps, frame_source = _open_av_source(tmp_path)
+            except Exception as e:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Could not open uploaded video file with either cv2 or av: {e}",
+                )
 
         try:
-            fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
-            total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-
             frame_index = 0
             frames_analyzed = 0
             all_form_scores: List[float] = []
@@ -153,11 +221,7 @@ async def analyze_session(file: UploadFile = File(...)) -> AnalyzeResponse:
             rep_compensation = False
             rep_start_time = 0.0
 
-            while True:
-                ret, frame = cap.read()
-                if not ret:
-                    break
-
+            for frame in frame_source:
                 timestamp = frame_index / fps
                 frame_index += 1
 
@@ -194,6 +258,12 @@ async def analyze_session(file: UploadFile = File(...)) -> AnalyzeResponse:
             cap.release()
             counter.detector.close()
 
+        # cv2's frame-count metadata has proven accurate (verified against a
+        # real video), so keep using it for that path; for the av path there
+        # is no equally-trustworthy upfront count, so use how many frames
+        # were actually iterated instead.
+        total_frames = frames_total_hint if decoder == "cv2" else frame_index
+
         return AnalyzeResponse(
             rep_count=counter.rep_count,
             avg_form_score=float(np.mean(all_form_scores)) if all_form_scores else 0.0,
@@ -203,6 +273,7 @@ async def analyze_session(file: UploadFile = File(...)) -> AnalyzeResponse:
             reps=reps,
             frames_analyzed=frames_analyzed,
             frames_total=total_frames,
+            decoder=decoder,
         )
     finally:
         if tmp_path is not None:
