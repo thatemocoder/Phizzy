@@ -1,0 +1,72 @@
+import { BASE_URL } from './config';
+
+// Shared request plumbing: parse the JSON body regardless of status (the
+// backend's error responses are `{"detail": "..."}`, same as every other
+// FastAPI 4xx), and throw with that detail message on a non-2xx so callers
+// can just try/catch instead of checking `response.ok` themselves.
+async function request(path, options = {}) {
+  const response = await fetch(`${BASE_URL}${path}`, options);
+  const body = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const detail = body && body.detail ? body.detail : response.statusText;
+    throw new Error(`Phizzy API ${path} failed (${response.status}): ${detail}`);
+  }
+
+  return body;
+}
+
+function requestJson(path, method, payload) {
+  return request(path, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+// POST /session/analyze - multipart upload of a recorded workout video.
+// Returns AnalyzeResponse: { rep_count, avg_form_score, min_form_score,
+// max_form_score, compensation_detected, reps: [{ rep_number,
+// duration_seconds, avg_form_score, min_knee_angle, max_knee_angle,
+// compensation_detected }], frames_analyzed, frames_total, decoder }
+export function uploadWorkoutVideo(uri) {
+  const filename = uri.split('/').pop() || 'workout.mp4';
+  const extension = (filename.split('.').pop() || 'mp4').toLowerCase();
+  const mimeType = extension === 'mov' ? 'video/quicktime' : `video/${extension}`;
+
+  const formData = new FormData();
+  // React Native's fetch/FormData polyfill expects this {uri, name, type}
+  // shape for a file field - not a web File/Blob object.
+  formData.append('file', { uri, name: filename, type: mimeType });
+
+  return request('/session/analyze', {
+    method: 'POST',
+    // No Content-Type header here - fetch must generate the multipart
+    // boundary itself; setting it manually strips the boundary param.
+    body: formData,
+  });
+}
+
+// POST /session/complete - persist a finished session via SessionTracker.
+// `data` should match SessionCompleteRequest: { user_id = "default_user",
+// exercise_type = "squat", reps_completed (required), target_reps = 10,
+// form_scores = [], compensation_detected = false, pain_reported = false,
+// notes = "" }. Returns SessionCompleteResponse: { session_id, user_id,
+// reps_completed, avg_form_score }
+export function completeSession(data) {
+  return requestJson('/session/complete', 'POST', data);
+}
+
+// GET /nudge/:userId - a generated behavioral nudge for this user.
+// Returns NudgeResponse: { message, nudge_type, urgency,
+// recommended_actions, show_progress, offer_help, timestamp }
+export function getNudge(userId) {
+  return request(`/nudge/${encodeURIComponent(userId)}`);
+}
+
+// POST /chat - one turn of the conversation engine. `context` is optional
+// (e.g. "pain_inquiry" - see ConversationContext in chat_interface.py).
+// Returns ChatResponse: { response }
+export function sendChatMessage(message, context) {
+  return requestJson('/chat', 'POST', { message, context: context ?? null });
+}
