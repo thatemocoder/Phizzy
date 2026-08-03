@@ -175,9 +175,16 @@ class NudgeEngine:
                     s.avg_form_score, s.target_reps
                 )
             else:
-                message = random.choice(self.templates['motivational'])
+                # 'motivational' templates include a {streak} placeholder -
+                # always format, even though most of these templates don't
+                # use it (str.format ignores unused kwargs).
+                message = random.choice(self.templates['motivational']).format(
+                    streak=metrics.current_streak_days
+                )
         else:
-            message = random.choice(self.templates['motivational'])
+            message = random.choice(self.templates['motivational']).format(
+                streak=metrics.current_streak_days
+            )
         
         return {
             'message': message,

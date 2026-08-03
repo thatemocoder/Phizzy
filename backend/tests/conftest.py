@@ -50,3 +50,17 @@ def corrupted_video_path() -> Path:
     identically, since it's a structural MP4 issue, not a codec gap.
     """
     return FIXTURES_DIR / "corrupted_upload.mp4"
+
+
+@pytest.fixture
+def midstream_corrupted_video_path() -> Path:
+    """
+    squat_video_path with its mdat (frame data) box truncated partway
+    through and its declared size patched to match, followed by the
+    original untouched moov atom. Unlike corrupted_video_path, this file
+    opens successfully (moov's stream info is intact) - the failure only
+    surfaces partway through decoding, once frame data the moov sample
+    table points to falls past the truncated file's actual end. See
+    tests/fixtures/README.md for exact provenance.
+    """
+    return FIXTURES_DIR / "midstream_corrupted.mp4"

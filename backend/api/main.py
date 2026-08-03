@@ -183,7 +183,6 @@ async def analyze_session(file: UploadFile = File(...)) -> AnalyzeResponse:
             tmp_file.write(await file.read())
             tmp_path = Path(tmp_file.name)
 
-        counter = SquatCounter()
         cap = cv2.VideoCapture(str(tmp_path))
         cv2_frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) if cap.isOpened() else 0
         cv2_usable = cap.isOpened() and cv2_frame_count > 0
@@ -209,6 +208,13 @@ async def analyze_session(file: UploadFile = File(...)) -> AnalyzeResponse:
                     detail=f"Could not open uploaded video file with either cv2 or av: {e}",
                 )
 
+        # Only construct SquatCounter - and the MediaPipe PoseDetector it
+        # builds internally - once a usable frame source is confirmed. A
+        # rejected upload above returns before this line, so it never
+        # allocates a PoseDetector that would otherwise have nothing to
+        # ever call .close() on it.
+        counter = SquatCounter()
+
         try:
             frame_index = 0
             frames_analyzed = 0
@@ -221,7 +227,27 @@ async def analyze_session(file: UploadFile = File(...)) -> AnalyzeResponse:
             rep_compensation = False
             rep_start_time = 0.0
 
-            for frame in frame_source:
+            frame_iter = iter(frame_source)
+            while True:
+                try:
+                    frame = next(frame_iter)
+                except StopIteration:
+                    break
+                except Exception as e:
+                    # A mid-stream decode error - e.g. corrupted frame data
+                    # partway through an otherwise-openable file. Same "bad
+                    # input, not our bug" family as failing to open at all,
+                    # so respond the same way: a clean 400, not a 500 from
+                    # an exception escaping this loop uncaught. This is the
+                    # actual fix - _open_av_source's own try/except only
+                    # covered the initial av.open() call, not iterating the
+                    # generator it returns, which is where a mid-stream
+                    # av.error.InvalidDataError (or similar) actually surfaces.
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Error decoding video partway through the upload ({decoder}): {e}",
+                    )
+
                 timestamp = frame_index / fps
                 frame_index += 1
 
