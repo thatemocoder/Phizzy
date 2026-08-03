@@ -1,11 +1,41 @@
 import { BASE_URL } from './config';
 
+// fetch() has no timeout of its own - left alone, a request is at the
+// mercy of whatever implicit default the platform's networking layer
+// happens to apply (e.g. iOS's ~60s default per-request timeout), which
+// silently killed uploads of longer workout videos before the backend
+// even finished analyzing them: MediaPipe pose analysis alone took
+// 40-60s for a ~25s test clip (see tests/test_api.py), so a genuinely
+// long recording easily exceeds a minute end-to-end. 5 minutes is
+// generous enough to cover realistic recordings while still failing
+// loudly (rather than hanging forever) if the backend is truly
+// unreachable.
+const REQUEST_TIMEOUT_MS = 5 * 60 * 1000;
+
 // Shared request plumbing: parse the JSON body regardless of status (the
 // backend's error responses are `{"detail": "..."}`, same as every other
 // FastAPI 4xx), and throw with that detail message on a non-2xx so callers
 // can just try/catch instead of checking `response.ok` themselves.
 async function request(path, options = {}) {
-  const response = await fetch(`${BASE_URL}${path}`, options);
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  let response;
+  try {
+    response = await fetch(`${BASE_URL}${path}`, { ...options, signal: controller.signal });
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      throw new Error(
+        `Phizzy API ${path} timed out after ${REQUEST_TIMEOUT_MS / 1000}s. ` +
+          'The backend may still be processing, or may be unreachable - check ' +
+          'that your phone and the backend server are on the same wifi network.',
+      );
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+
   const body = await response.json().catch(() => null);
 
   if (!response.ok) {
