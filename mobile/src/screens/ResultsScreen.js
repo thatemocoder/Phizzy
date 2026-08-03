@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -6,13 +6,37 @@ import {
   TouchableOpacity,
   StyleSheet,
   SafeAreaView,
+  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+
+import { getNudge } from '../api/client';
 
 // route.params.analysis is the AnalyzeResponse returned by
 // uploadWorkoutVideo() - see src/api/client.js.
 export default function ResultsScreen({ navigation, route }) {
   const analysis = route.params?.analysis;
+
+  const [nudgeMessage, setNudgeMessage] = useState(null);
+  const [nudgeLoading, setNudgeLoading] = useState(false);
+  const [nudgeError, setNudgeError] = useState(null);
+
+  const handleGetNudge = async () => {
+    setNudgeLoading(true);
+    setNudgeError(null);
+    setNudgeMessage(null);
+    try {
+      // "default_user" until the app has real user accounts/auth - matches
+      // the backend's own default for this param.
+      const nudge = await getNudge('default_user');
+      setNudgeMessage(nudge.message);
+    } catch (error) {
+      console.error('Failed to fetch nudge:', error);
+      setNudgeError("Couldn't reach Phizzy for a tip right now. Try again in a moment.");
+    } finally {
+      setNudgeLoading(false);
+    }
+  };
 
   if (!analysis) {
     // Shouldn't happen in the normal flow (WorkoutRecordingScreen always
@@ -79,6 +103,31 @@ export default function ResultsScreen({ navigation, route }) {
             </Text>
           </View>
         ))}
+
+        {nudgeMessage && (
+          <View style={styles.nudgeCard}>
+            <Ionicons name="chatbubble-ellipses" size={22} color="#0B63F6" />
+            <Text style={styles.nudgeText}>{nudgeMessage}</Text>
+          </View>
+        )}
+
+        {nudgeError && <Text style={styles.nudgeErrorText}>{nudgeError}</Text>}
+
+        <TouchableOpacity
+          style={styles.nudgeButton}
+          onPress={handleGetNudge}
+          activeOpacity={0.8}
+          disabled={nudgeLoading}
+        >
+          {nudgeLoading ? (
+            <ActivityIndicator size="small" color="#0B63F6" />
+          ) : (
+            <>
+              <Ionicons name="sparkles" size={18} color="#0B63F6" />
+              <Text style={styles.nudgeButtonText}>Get a tip from Phizzy</Text>
+            </>
+          )}
+        </TouchableOpacity>
       </ScrollView>
 
       <TouchableOpacity style={styles.doneButton} onPress={() => navigation.popToTop()}>
@@ -175,6 +224,45 @@ const styles = StyleSheet.create({
   repDetail: {
     fontSize: 14,
     color: '#666',
+  },
+  nudgeCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: '#EFF6FF',
+    borderRadius: 12,
+    padding: 14,
+    marginTop: 20,
+    gap: 10,
+  },
+  nudgeText: {
+    flex: 1,
+    fontSize: 14,
+    color: '#1E3A8A',
+    lineHeight: 20,
+  },
+  nudgeErrorText: {
+    fontSize: 13,
+    color: '#B91C1C',
+    marginTop: 20,
+    textAlign: 'center',
+  },
+  nudgeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 2,
+    borderColor: '#0B63F6',
+    borderRadius: 16,
+    paddingVertical: 14,
+    marginTop: 12,
+    gap: 8,
+    minHeight: 48,
+  },
+  nudgeButtonText: {
+    color: '#0B63F6',
+    fontSize: 16,
+    fontWeight: '700',
   },
   doneButton: {
     backgroundColor: '#0B63F6',
