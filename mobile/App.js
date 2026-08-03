@@ -10,6 +10,7 @@ import HomeScreen from './src/screens/HomeScreen';
 import FriendsScreen from './src/screens/FriendsScreen';
 import FriendDetailScreen from './src/screens/FriendDetailScreen';
 import WorkoutRecordingScreen from './src/screens/WorkoutRecordingScreen';
+import ResultsScreen from './src/screens/ResultsScreen';
 import PhizzyyMenu from './src/components/PhizzyyMenu';
 import CheckInScreen from './src/screens/CheckinScreen';
 
@@ -294,6 +295,7 @@ export default function App() {
             )}
           </Stack.Screen>
           <Stack.Screen name="WorkoutRecording" component={WorkoutRecordingScreen} />
+          <Stack.Screen name="Results" component={ResultsScreen} />
           <Stack.Screen name="CheckIn" component={CheckInScreen} />
         </Stack.Navigator>
       </NavigationContainer>
