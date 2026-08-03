@@ -7,15 +7,19 @@ import {
   SafeAreaView,
   Alert,
   Platform,
+  ActivityIndicator,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
+
+import { uploadWorkoutVideo } from '../api/client';
 
 export default function WorkoutRecordingScreen({ navigation }) {
   const [permission, requestPermission] = useCameraPermissions();
   const [recording, setRecording] = useState(false);
   const [paused, setPaused] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
+  const [processing, setProcessing] = useState(false);
   const cameraRef = useRef(null);
   const timerRef = useRef(null);
 
@@ -42,7 +46,7 @@ export default function WorkoutRecordingScreen({ navigation }) {
   };
 
   const handleStartRecording = async () => {
-    if (!cameraRef.current) return;
+    if (!cameraRef.current || processing) return;
 
     try {
       setRecording(true);
@@ -53,12 +57,28 @@ export default function WorkoutRecordingScreen({ navigation }) {
       // Start recording - recordAsync returns a promise that resolves when recording stops
       cameraRef.current.recordAsync({
         quality: '720p',
-      }).then((result) => {
-        // Recording finished
-        console.log('Recording saved:', result.uri);
+      }).then(async (result) => {
+        // Recording finished - hand the local file off to the backend for
+        // analysis before doing anything else with it.
         setRecording(false);
         setPaused(false);
         stopTimer();
+        setProcessing(true);
+
+        try {
+          const analysis = await uploadWorkoutVideo(result.uri);
+          setProcessing(false);
+          navigation.navigate('Results', { analysis });
+        } catch (error) {
+          setProcessing(false);
+          console.error('Failed to upload/analyze workout video:', error);
+          Alert.alert(
+            'Upload Failed',
+            "We couldn't process your workout video. Make sure your phone is on " +
+              "the same wifi network as the backend server and try again.\n\n" +
+              error.message,
+          );
+        }
       }).catch((error) => {
         Alert.alert('Error', 'Failed to record video');
         console.error(error);
@@ -196,7 +216,9 @@ export default function WorkoutRecordingScreen({ navigation }) {
           </View>
         )}
 
-        {/* Bottom Controls */}
+        {/* Bottom Controls - hidden during processing so the overlay above
+            is the only thing on screen (and nothing underneath is tappable) */}
+        {!processing && (
         <View style={styles.bottomControls}>
           {!recording ? (
             // Start Recording Button
@@ -243,6 +265,16 @@ export default function WorkoutRecordingScreen({ navigation }) {
             </TouchableOpacity>
           )}
         </View>
+        )}
+
+        {/* Processing Overlay - shown while the recorded video uploads and
+            the backend runs pose analysis on it */}
+        {processing && (
+          <View style={styles.processingOverlay}>
+            <ActivityIndicator size="large" color="#FFFFFF" />
+            <Text style={styles.processingText}>Analyzing your workout...</Text>
+          </View>
+        )}
       </CameraView>
     </SafeAreaView>
   );
@@ -420,6 +452,23 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     marginTop: 4,
+  },
+  processingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 20,
+  },
+  processingText: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    fontWeight: '700',
+    marginTop: 16,
   },
 });
 
