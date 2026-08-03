@@ -118,8 +118,12 @@ export default function WorkoutRecordingScreen({ navigation }) {
         setRecording(false);
         setPaused(false);
         setRecordingTime(0);
-        // Navigate back or show completion screen
-        navigation.goBack();
+        // Don't navigate away here - stopRecording() resolving is what lets
+        // the recordAsync().then() handler in handleStartRecording run,
+        // and that's what shows the processing overlay, uploads the video,
+        // and navigates to Results (or shows an error). Navigating back
+        // from here used to race that flow and pull the screen out from
+        // under it before the overlay ever got a chance to render.
       } catch (error) {
         Alert.alert('Error', 'Failed to stop recording');
         console.error(error);
