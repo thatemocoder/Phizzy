@@ -163,7 +163,26 @@ class BiomechanicsAnalyzer:
             left_knee = self._detector.get_landmark_coords(landmarks, "left_knee", denormalize=False)
             left_ankle = self._detector.get_landmark_coords(landmarks, "left_ankle", denormalize=False)
 
-            if all(p is not None for p in [left_hip, left_knee, left_ankle]) and knee_angle is not None:
+            # Near full extension (knee_angle close to 180), _expected_knee_
+            # deviation() is tiny (~0.02 at 170deg) - a real, measured bug,
+            # not a hypothetical one: a controlled test with *zero* true
+            # lateral deviation, only Gaussian pose-estimation-scale noise
+            # (std=0.01-0.02) applied uniformly across an entire synthetic
+            # rep, still tripped this detector 6-27% of the time, and every
+            # single false positive landed above 150deg - never once in the
+            # actual bent, loaded part of the movement (see
+            # test_biomechanics.py's noise-sensitivity tests). The standing
+            # transition in/out of a rep is also not where loaded-knee
+            # valgus is clinically relevant anyway. So skip evaluation
+            # entirely above this cutoff rather than trying to further
+            # stabilize an inherently noise-dominated baseline there.
+            MAX_KNEE_ANGLE_FOR_COMPENSATION_CHECK = 150.0
+
+            if (
+                all(p is not None for p in [left_hip, left_knee, left_ankle])
+                and knee_angle is not None
+                and knee_angle < MAX_KNEE_ANGLE_FOR_COMPENSATION_CHECK
+            ):
                 # How far the knee sits off the straight hip-ankle line,
                 # normalized by leg length (2D Euclidean hip-ankle distance,
                 # which - unlike the x-only distance used previously - never
