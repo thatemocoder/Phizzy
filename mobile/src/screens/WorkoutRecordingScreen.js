@@ -12,7 +12,7 @@ import {
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
 
-import { uploadWorkoutVideo } from '../api/client';
+import { uploadWorkoutVideo, completeSession } from '../api/client';
 
 export default function WorkoutRecordingScreen({ navigation }) {
   const [permission, requestPermission] = useCameraPermissions();
@@ -68,7 +68,24 @@ export default function WorkoutRecordingScreen({ navigation }) {
         try {
           const analysis = await uploadWorkoutVideo(result.uri);
           setProcessing(false);
-          navigation.navigate('Results', { analysis });
+
+          // Persist the session so /nudge/:userId has real history to work
+          // from. Best-effort and fire-once, right here at the point the
+          // workout is actually known complete - a failure shouldn't block
+          // the user from seeing the results they just waited for.
+          completeSession({
+            reps_completed: analysis.rep_count,
+            form_scores: analysis.reps.map((rep) => rep.avg_form_score),
+            compensation_detected: analysis.compensation_detected,
+          }).catch((error) => {
+            console.error('Failed to persist completed session:', error);
+          });
+
+          // replace (not navigate) - WorkoutRecording and Results are
+          // siblings on the same stack, so navigate would leave this camera
+          // screen underneath, and the back button/gesture from Results
+          // would return to it instead of exiting the flow.
+          navigation.replace('Results', { analysis });
         } catch (error) {
           setProcessing(false);
           console.error('Failed to upload/analyze workout video:', error);

@@ -42,13 +42,20 @@ export default function CheckInScreen({ navigation }) {
     const text = inputText.trim();
     if (!text || sending) return;
 
+    // Prior turns only - not this message - and skip client-side error
+    // bubbles, which aren't real assistant replies the backend should be
+    // told it said.
+    const history = messages
+      .filter((message) => !message.isError)
+      .map((message) => ({ role: message.role, content: message.content }));
+
     const userMessage = { id: `u-${Date.now()}`, role: "user", content: text };
     setMessages((prev) => [...prev, userMessage]);
     setInputText("");
     setSending(true);
 
     try {
-      const result = await sendChatMessage(text);
+      const result = await sendChatMessage(text, undefined, history);
       setMessages((prev) => [
         ...prev,
         { id: `a-${Date.now()}`, role: "assistant", content: result.response },

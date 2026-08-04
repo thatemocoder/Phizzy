@@ -96,7 +96,10 @@ export function getNudge(userId) {
 
 // POST /chat - one turn of the conversation engine. `context` is optional
 // (e.g. "pain_inquiry" - see ConversationContext in chat_interface.py).
+// `history` is the prior turns only (not this message) - each item
+// { role: "user" | "assistant", content: string } - since the API is
+// stateless per request and replays it server-side before responding.
 // Returns ChatResponse: { response }
-export function sendChatMessage(message, context) {
-  return requestJson('/chat', 'POST', { message, context: context ?? null });
+export function sendChatMessage(message, context, history = []) {
+  return requestJson('/chat', 'POST', { message, context: context ?? null, history });
 }
