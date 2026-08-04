@@ -21,6 +21,20 @@ export default function ResultsScreen({ navigation, route }) {
   const [nudgeLoading, setNudgeLoading] = useState(false);
   const [nudgeError, setNudgeError] = useState(null);
 
+  // popToTop() no-ops when Results is the only screen on the stack - which
+  // happens when WorkoutRecording was reached via the phizzyy://workout deep
+  // link (it becomes the root, then navigation.replace('Results', ...) swaps
+  // it in-place rather than pushing on top of anything). canGoBack() is
+  // false in exactly that case, so fall back to an explicit reset to Home
+  // instead of relying on a pop that has nothing to pop to.
+  const handleDone = () => {
+    if (navigation.canGoBack()) {
+      navigation.popToTop();
+    } else {
+      navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] });
+    }
+  };
+
   const handleGetNudge = async () => {
     setNudgeLoading(true);
     setNudgeError(null);
@@ -45,7 +59,7 @@ export default function ResultsScreen({ navigation, route }) {
     return (
       <SafeAreaView style={styles.container}>
         <Text style={styles.emptyText}>No workout results to show.</Text>
-        <TouchableOpacity style={styles.doneButton} onPress={() => navigation.popToTop()}>
+        <TouchableOpacity style={styles.doneButton} onPress={handleDone}>
           <Text style={styles.doneButtonText}>Back Home</Text>
         </TouchableOpacity>
       </SafeAreaView>
@@ -130,7 +144,7 @@ export default function ResultsScreen({ navigation, route }) {
         </TouchableOpacity>
       </ScrollView>
 
-      <TouchableOpacity style={styles.doneButton} onPress={() => navigation.popToTop()}>
+      <TouchableOpacity style={styles.doneButton} onPress={handleDone}>
         <Text style={styles.doneButtonText}>Done</Text>
       </TouchableOpacity>
     </SafeAreaView>
