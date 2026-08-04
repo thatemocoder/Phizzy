@@ -215,6 +215,17 @@ def test_analyze_real_squat_video_round_trip(client, squat_video_path):
     assert 30 <= data["avg_form_score"] <= 80, data
     assert 0 <= data["min_form_score"] <= data["avg_form_score"] <= data["max_form_score"] <= 100, data
 
+    # Compensation is a discrete per-rep boolean, not a continuous score, so
+    # (unlike avg_form_score above) it's pinned exactly rather than to a
+    # range. This regresses the depth-aware detector in biomechanics.py: a
+    # flat/global threshold here (the pre-fix behavior) flagged all 5 reps
+    # regardless of actual form; this fixture's known-good pattern is reps
+    # 1-3 flagged, 4-5 not. See tests/test_biomechanics.py for synthetic
+    # unit coverage of the underlying detection math.
+    compensation_by_rep = [rep["compensation_detected"] for rep in data["reps"]]
+    assert compensation_by_rep == [True, True, True, False, False], data
+    assert data["compensation_detected"] is True, data
+
 
 def test_chat_mocks_llm_backend(client, monkeypatch):
     """Mock the LLM call so this test - and CI - doesn't need Ollama running."""

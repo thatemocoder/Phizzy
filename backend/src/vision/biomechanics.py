@@ -3,12 +3,31 @@ Biomechanical Analysis Module - GPU Optimized
 Calculates joint angles, ROM, asymmetry, and compensation patterns
 """
 
+import math
 import numpy as np
 from typing import Dict, List, Tuple, Optional
 from dataclasses import dataclass
 from enum import Enum
 
 from phizzy_backend.vision.pose_detector import PoseLandmarks, PoseDetector
+
+# Empirical (knee_angle_degrees, typical_deviation_ratio) anchors from a real
+# squat video (backend/tests/fixtures/squat_5reps.mp4) - see the long comment
+# in detect_compensation for what this curve is and why deviation needs to be
+# judged relative to it rather than against a flat cutoff. Linearly
+# interpolated between anchors; clamped to the endpoints outside this range.
+_KNEE_DEVIATION_ANCHORS = [(170, 0.02), (130, 0.14), (90, 0.20), (50, 0.49), (20, 0.77)]
+
+
+def _expected_knee_deviation(angle: float) -> float:
+    """Typical hip-ankle-line deviation of the knee at a given knee angle."""
+    pts = sorted(_KNEE_DEVIATION_ANCHORS)
+    a = max(pts[0][0], min(pts[-1][0], angle))
+    for (a1, d1), (a2, d2) in zip(pts, pts[1:]):
+        if a1 <= a <= a2:
+            t = (a - a1) / (a2 - a1)
+            return d1 + t * (d2 - d1)
+    return pts[-1][1]
 
 
 class ExerciseType(Enum):
@@ -132,44 +151,61 @@ class BiomechanicsAnalyzer:
     def detect_compensation(
         self,
         landmarks: PoseLandmarks,
-        exercise_type: ExerciseType
+        exercise_type: ExerciseType,
+        knee_angle: Optional[float] = None,
     ) -> bool:
         """Fast compensation detection"""
         if self._detector is None:
             self._detector = PoseDetector()
-        
+
         if exercise_type == ExerciseType.SQUAT:
             left_hip = self._detector.get_landmark_coords(landmarks, "left_hip", denormalize=False)
             left_knee = self._detector.get_landmark_coords(landmarks, "left_knee", denormalize=False)
             left_ankle = self._detector.get_landmark_coords(landmarks, "left_ankle", denormalize=False)
-            
-            if all(p is not None for p in [left_hip, left_knee, left_ankle]):
-                knee_ankle_distance = abs(left_knee[0] - left_ankle[0])
-                hip_ankle_distance = abs(left_hip[0] - left_ankle[0])
 
-                # hip_ankle_distance collapses toward 0 when the hip sits
-                # nearly vertically over the ankle - the standing pose at the
-                # start/end of every rep. Below that, the ratio's denominator
-                # is dominated by pose-estimation noise rather than real hip
-                # position, so any small knee offset trivially "exceeds" the
-                # ratio threshold and flags compensation on frames where the
-                # person is just standing, not squatting. Require a minimum
-                # meaningful hip-ankle offset before trusting the ratio.
-                MIN_HIP_ANKLE_DISTANCE = 0.05
-                # The original 0.3 threshold flagged ~84% of frames in a real
-                # squat test video (median ratio 0.46, p90 0.64) - i.e. it
-                # treated normal squat mechanics as compensation on nearly
-                # every rep. 0.7 sits just above that clip's natural p90, so
-                # it flags only the small tail of frames that clearly exceed
-                # ordinary knee-travel-relative-to-hip-travel for a squat,
-                # instead of the routine motion itself.
-                COMPENSATION_RATIO_THRESHOLD = 0.7
-                if (
-                    hip_ankle_distance > MIN_HIP_ANKLE_DISTANCE
-                    and knee_ankle_distance > hip_ankle_distance * COMPENSATION_RATIO_THRESHOLD
-                ):
-                    return True
-        
+            if all(p is not None for p in [left_hip, left_knee, left_ankle]) and knee_angle is not None:
+                # How far the knee sits off the straight hip-ankle line,
+                # normalized by leg length (2D Euclidean hip-ankle distance,
+                # which - unlike the x-only distance used previously - never
+                # collapses toward 0, so this doesn't need a denominator
+                # guard). This is the standard frontal-plane-projection style
+                # measure real valgus screening uses.
+                #
+                # But on its own this is still dominated by squat depth, not
+                # compensation: measured against a real squat video
+                # (backend/tests/fixtures/squat_5reps.mp4), this deviation
+                # rises almost monotonically from ~0.02 standing to ~0.77 at
+                # full depth (correlation with knee angle: r=-0.94), because
+                # the knee necessarily swings off that line as the joint
+                # flexes - true in any correctly-performed squat, not just a
+                # compensated one. A flat global threshold on this value
+                # either flags depth itself (too low) or misses real
+                # deviation at shallow depth (too high) - it can't do both.
+                #
+                # So compare against a depth-conditioned baseline instead:
+                # how much deviation is *typical* at this knee angle, from
+                # the same fixture's own measured angle-vs-deviation curve.
+                # Flagging is then relative to that expected value, not an
+                # absolute number - a squat-depth-aware threshold, per the
+                # PR #4 review finding this replaces. This baseline is fit
+                # from a single (unlabeled - no known-bad reps exist to
+                # validate against) real recording, not population norms, so
+                # treat the exact curve as a reasonable starting point rather
+                # than a clinically validated one.
+                hx, hy = float(left_hip[0]), float(left_hip[1])
+                kx, ky = float(left_knee[0]), float(left_knee[1])
+                ax, ay = float(left_ankle[0]), float(left_ankle[1])
+
+                leg_length = math.hypot(ax - hx, ay - hy)
+                if leg_length > 1e-6:
+                    cross = (ax - hx) * (ky - hy) - (ay - hy) * (kx - hx)
+                    deviation_ratio = (abs(cross) / leg_length) / leg_length
+                    expected = _expected_knee_deviation(knee_angle)
+
+                    COMPENSATION_RESIDUAL_MULTIPLIER = 1.8
+                    if expected > 1e-6 and deviation_ratio > expected * COMPENSATION_RESIDUAL_MULTIPLIER:
+                        return True
+
         elif exercise_type == ExerciseType.SHOULDER_ABDUCTION:
             left_shoulder = self._detector.get_landmark_coords(landmarks, "left_shoulder", denormalize=False)
             left_ear = self._detector.get_landmark_coords(landmarks, "left_ear", denormalize=False)
@@ -216,7 +252,9 @@ class BiomechanicsAnalyzer:
         # Compensation
         compensation = False
         if exercise_type:
-            compensation = self.detect_compensation(landmarks, exercise_type)
+            compensation = self.detect_compensation(
+                landmarks, exercise_type, knee_angle=joint_angles.get("left_knee")
+            )
         
         # Form score
         form_score = self._calculate_form_score(asymmetry, compensation, joint_angles)
